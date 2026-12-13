@@ -2,7 +2,7 @@
 from collections import Counter
 from statistics import median
 from .quantize import px,hex_color
-from .presentation import visible_text
+from .presentation import visible_text, transfer_surface
 
 
 def select(view,principal_group=None):
@@ -31,7 +31,7 @@ def transfer(document,vocabulary,view,treatments,properties,token,space_token,or
     def own_paint(scope,node):
         measured=properties(view,node) if node else {}
         props(scope).update(clear)
-        props(scope).update({k:v for k,v in measured.items() if k in {'background-color','border-style','border-width','border-color','border-radius','box-shadow'}})
+        transfer_surface(props(scope), measured, clear.keys() | {'border-color'})
     def within(node,root):return node['selector']==root or node['selector'].startswith(root+' > ')
     def excluded(node):
         current=node
@@ -95,7 +95,8 @@ def transfer(document,vocabulary,view,treatments,properties,token,space_token,or
     if item:
         surface=item['root_node'];measured=properties(view,surface,True)
         root=props('card');root.update(clear)
-        root.update({k:v for k,v in measured.items() if k in {'background-color','border-color','border-width','border-style','border-radius','box-shadow','padding','padding-inline','padding-block'}})
+        surface_keys = clear.keys() | {'border-color','padding','padding-inline','padding-block'}
+        transfer_surface(root, measured, surface_keys)
         inner=props('card~content')
         # Reconstruction and the reusable card share the same measured owners.
         from .reconstruction_card import insets,bleed_properties
@@ -157,8 +158,8 @@ def transfer(document,vocabulary,view,treatments,properties,token,space_token,or
         action_group=inner_group(actions)
         if action_group and any(visible_text(n) and within(n,action_group['selector']) and not any(within(n,a['selector']) for a in actions) for n in owned):action_group=None
         nested_group('card~actions',action_group)
-        props('listing-card').update({k:v for k,v in root.items() if k in set(clear)|{'border-color','border-radius','padding','padding-inline','padding-block'}})
-        props('listing-card~content').update({k:v for k,v in inner.items() if k in set(clear)|{'border-color','border-radius','padding','padding-inline','padding-block'}})
+        transfer_surface(props('listing-card'), root, surface_keys)
+        transfer_surface(props('listing-card~content'), inner, surface_keys)
         for slot in vocabulary['constructs']['listing-card']['slots']:
             if slot['kind']=='text':own_paint('listing-card.'+slot['id'],None)
     if group and items:

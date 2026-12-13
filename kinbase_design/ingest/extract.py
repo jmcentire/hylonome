@@ -6,9 +6,10 @@ import json
 import math
 import re
 from ..config import INGEST_DEFAULT_SPACE, INGEST_FULL_RADIUS_PX, IngestConfig, CHECK_TEXT_CONTRAST, CHECK_TARGET_SIZE
+from ..artifacts.corner_styles import construction
 from ..checks.math import effective_background, color, contrast
 from ..language.resolver import resolve,property_pointer
-from .presentation import literal_node
+from .presentation import literal_node, fill_treatment, transfer_surface
 from ..findings import pointer,location
 from ..language.properties import KEYWORDS, SPACE_PROPERTIES, CONTROL_TEXT_PROPERTIES, property_value
 from ..language.tokens import Tokens, normalize,ALIAS
@@ -22,7 +23,14 @@ from .question_quality import role_sizes, size_choices, deduplicate
 def derive(language_id,vocabulary,sources,suggestions=(),settings=None):
     settings=settings or IngestConfig()
     from .composition import main_flow,transfer,correction,corrections_with_questions
+    original_views = sources['views']
     sources,notes=main_flow(sources)
+    for view in original_views:
+        for node in view['nodes']:
+            evidence = node.get('corner_evidence', {})
+            if evidence.get('status') == 'unverified':
+                notes.append({'rule':'ingest-shape', 'artifact':view['artifact'], 'page':view['page'], 'width':view['width'],
+                              'message':f'{node["selector"]}: corner treatment unverified; see capture evidence'})
     from .centering import viewport_centres,portable as portable_centering
     centres=viewport_centres(sources['views']) if vocabulary.get('measure_minimum_em') else set()
     facts=measurements(sources['views'],sources['colors'],settings);provenance={};questions=[];corrections=[]
@@ -134,9 +142,23 @@ def derive(language_id,vocabulary,sources,suggestions=(),settings=None):
     def origin(view,node,prop):
         evidence=source(view['artifact'],'selector:'+node.get('style_inferred_from',node['selector'])+'; '+prop+'; '+view['page']+'@'+str(view['width']))
         return {'kind':'inferred','method':'Style from matching repeated DOM structure or inherited text','inputs':[evidence]} if node.get('style_inferred_from') else evidence
+    corner_witnesses = {}
+
     def properties(view,node,root=False):
         style={**node.get('styles',{}),**node.get('normalized_colors',{})};result={}
+        evidence = node.get('corner_evidence', {})
+        kind, _ = construction(style, node.get('box'))
+        if evidence.get('status') == 'verified' and not node.get('style_inferred_from'):
+            where = origin(view, node, 'corner_evidence on capture screenshot')
+            result['corners'] = {corner: ({'shape':'bevel', 'size':token('dimension', f'{obs["size_px"]:g}px', where)}
+                                          if obs['shape']=='bevel' else {'shape':'square'})
+                                 for corner,obs in evidence['corners'].items()}
+            corner_witnesses.setdefault(json.dumps(result['corners'], sort_keys=True), where)
+        elif not evidence and kind != 'uniform-radius' and 'border-top-left-radius' in style:
+            notes.append({'rule':'ingest-shape', 'message':f'{node["selector"]}: corner treatment unverified; see capture evidence'})
         for prop,raw in style.items():
+            if prop == 'border-top-left-radius' and (kind != 'uniform-radius' or evidence):
+                continue
             ref=None;where=origin(view,node,prop)
             if prop in KEYWORDS and raw in KEYWORDS[prop]:
                 if prop in {'overflow','white-space','text-overflow'} and raw in {'hidden','clip','nowrap','ellipsis'}:
@@ -383,10 +405,11 @@ def derive(language_id,vocabulary,sources,suggestions=(),settings=None):
                 if surfaces:
                     card_surface=min(surfaces,key=lambda n:len(n['selector']))
                     measured=properties(view,card_surface,True)
-                    item['treatment']['properties'].update({k:v for k,v in measured.items() if k in {'background-color','border-color','border-width','border-style','border-radius','box-shadow','display','flex-direction','gap','padding','padding-inline','padding-block'}})
+                    transfer_surface(item['treatment']['properties'], measured, {'background-color','border-color','border-width',
+                                     'border-style','box-shadow','display','flex-direction','gap','padding','padding-inline','padding-block'})
             if item.get('root_node'):
                 existing=treatments.setdefault((scope,view['width']),{})
-                for key,val in portable_centering(view,item['root_node'],item['treatment']['properties'],centres,notes).items():existing.setdefault(key,val)
+                fill_treatment(existing, portable_centering(view,item['root_node'],item['treatment']['properties'],centres,notes))
             for slot,node in item['nodes'].items():
                 props=properties(view,node)
                 # A media slot wraps an image; its captured fixed pixel width is
@@ -434,7 +457,7 @@ def derive(language_id,vocabulary,sources,suggestions=(),settings=None):
                 if links:
                     # The surrounding surface establishes contrast, not the
                     # link's own paint. Preserve its measured transparency.
-                    native=properties(view,links[0]);portable={k:v for k,v in native.items() if k in CONTROL_TEXT_PROPERTIES|{'background-color','border-color','border-style','border-width','border-radius','padding','padding-inline','padding-block'}}
+                    native=properties(view,links[0]);portable={k:v for k,v in native.items() if k in CONTROL_TEXT_PROPERTIES|{'background-color','border-color','border-style','border-width','border-radius','corners','padding','padding-inline','padding-block'}}
                     treatments.setdefault((scope+'~link',view['width']),portable)
             for fragments in item.get('fragments',{}).values():
                 for fragment in fragments:
@@ -481,7 +504,7 @@ def derive(language_id,vocabulary,sources,suggestions=(),settings=None):
                 action_candidates.append((max(channels)-min(channels),view,node))
     if action_candidates:
         _,view,node=max(action_candidates,key=lambda item:item[0])
-        treatment={k:v for k,v in properties(view,node).items() if k in CONTROL_TEXT_PROPERTIES|{'background-color','border-color','border-width','border-style','border-radius','padding','padding-inline','padding-block'}}
+        treatment={k:v for k,v in properties(view,node).items() if k in CONTROL_TEXT_PROPERTIES|{'background-color','border-color','border-width','border-style','border-radius','corners','padding','padding-inline','padding-block'}}
         for name,spec in vocabulary['constructs'].items():
             for slot in spec['slots']:
                 observed=any((name+'.'+slot['id'],v['width']) in treatments for v in mappings)
@@ -489,7 +512,7 @@ def derive(language_id,vocabulary,sources,suggestions=(),settings=None):
                     observed=any(i['construct']==name and (slot['id'] in i['nodes'] or slot['id'] in i.get('action_items',{})) for v in mappings for i in v['instances'])
                 if slot['kind']=='action' and slot['element'] in {'a','button'} and not observed:
                     current=document['components'].setdefault(name,{}).setdefault('slots',{}).setdefault(slot['id'],{}).setdefault('properties',{})
-                    for key,value in treatment.items():current.setdefault(key,deepcopy(value))
+                    fill_treatment(current, deepcopy(treatment))
     for width in facts['breakpoints']:
         document['style'].setdefault('breakpoint',{}).setdefault('w'+format(width,'g').replace('.','-'),{'$type':'dimension','$value':f'{width:g}px'})
     def ask(ref,construct,choices):
@@ -771,6 +794,15 @@ def derive(language_id,vocabulary,sources,suggestions=(),settings=None):
     for index,q in enumerate(questions,1):
         q['id']='question-'+str(index)
         q['candidates']=[{'id':'candidate-'+str(n),'value':v} for n,v in enumerate(q.pop('values'),1)]
+    if corner_witnesses:
+        # Archetype transfer and responsive overrides may reuse a measured
+        # treatment. Retain a representative private witness for that geometry.
+        for path, value in values(document):
+            if path.endswith('/corners') and isinstance(value, dict):
+                witness = corner_witnesses.get(json.dumps(value, sort_keys=True))
+                if witness:
+                    provenance[path] = {'kind':'inferred', 'method':'Matches captured corner pixel witnesses',
+                                        'inputs':[witness]}
     return {'document':document,'provenance':complete(document,provenance,[a.get('artifact') for a in sources['tokens']]+list(dict.fromkeys(v['artifact'] for v in sources['views']))),
             'facts':facts,'mappings':[{k:v for k,v in view.items() if k!='structure'} for view in mappings],'questions':questions,'notes':notes,'mapping':'heuristic',
             'excluded':sources['excluded'],'corrections':corrections_with_questions(document,corrections,questions)}

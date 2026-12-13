@@ -12,8 +12,10 @@ from ..config import (IngestConfig, CAPTURE_MAX_NODES, CAPTURE_MAX_TEXT, CAPTURE
                       CAPTURE_MAX_ASSETS, ARTIFACT_MAX_BYTES, MAX_UPLOAD_BYTES, CHECK_VIEWPORT_HEIGHT, CAPTURE_MAX_REQUESTS)
 from ..language.properties import TOKEN_PROPERTIES, KEYWORDS, LAYOUT_PROPERTIES
 from ..storage import read_json
+from .corner_evidence import record_corners
+from .corner_styles import CORNER_STYLES
 from . import import_bytes
-from .capture import public_url, media_widths, anonymous_headers
+from .capture import capture_script, public_url, media_widths, anonymous_headers
 from .capture_output import publish_capture
 from .media_ready import prepare_media
 from .media import selected_responses
@@ -133,8 +135,8 @@ async def _collect(job):
                     response=await page.goto(url,wait_until='domcontentloaded',timeout=timeout_ms)
                     if response and response.status>=400:problems.append({'page':page_id,'width':width,'message':f'HTTP {response.status}'})
                     readiness=await prepare_media(page,timeout_ms)
-                    properties=sorted((TOKEN_PROPERTIES.keys()|KEYWORDS.keys()|LAYOUT_PROPERTIES|{'padding-top','padding-right','padding-bottom','padding-left','margin-top','margin-bottom','border-top-width','border-top-color','border-top-left-radius','row-gap','column-gap','position','box-shadow'})-{'surface'})
-                    data=await page.evaluate(Path(__file__).with_name('capture.js').read_text(),{'properties':properties,'maxNodes':CAPTURE_MAX_NODES,'maxText':CAPTURE_MAX_TEXT})
+                    properties=sorted((TOKEN_PROPERTIES.keys()|KEYWORDS.keys()|LAYOUT_PROPERTIES|CORNER_STYLES|{'padding-top','padding-right','padding-bottom','padding-left','margin-top','margin-bottom','border-top-width','border-top-color','border-top-left-radius','row-gap','column-gap','position','box-shadow'})-{'surface'})
+                    data=await page.evaluate(capture_script(),{'properties':properties,'maxNodes':CAPTURE_MAX_NODES,'maxText':CAPTURE_MAX_TEXT})
                     data['stats']['media_readiness']=readiness['stats']
                     data['notes'].extend(readiness['notes']);data['problems'].extend(readiness['problems'])
                     prefix=f'{page_id}/{width}'
@@ -143,6 +145,7 @@ async def _collect(job):
                         problems.append({'page':page_id,'width':width,'message':'DOM exceeds artifact size bound'});dom=dom[:MAX_UPLOAD_BYTES]
                     files[prefix+'.html']=dom
                     files[prefix+'.png']=await page.screenshot(full_page=True,animations='disabled',timeout=timeout_ms)
+                    record_corners(data, files[prefix+'.png'])
                     for response in selected_responses(responses,data['candidates']):
                         try:
                             if not response.ok:continue

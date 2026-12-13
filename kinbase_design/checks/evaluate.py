@@ -59,6 +59,8 @@ class Evaluation:
                 if node.get('heading') and node['slot']:scope+='.h'+str(node['heading'])
                 props = resolve(self.document,self.vocabulary,scope,node['state'],bp)['properties']
                 for prop, treatment in props.items():
+                    if prop == 'corners':
+                        continue  # Measured against screenshot pixels.
                     observations = node.get('controlStyles') if prop in CONTROL_BOX_PROPERTIES and node.get('controlStyles') is not None else [node]
                     if prop in IMAGE_PROPERTIES and node.get('imageStyles') is not None:
                         observations = node['imageStyles']

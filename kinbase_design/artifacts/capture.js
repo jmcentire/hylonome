@@ -1,4 +1,5 @@
 (args) => {
+  const cornerContext=__CORNER_CONTEXT__;
   const selector=e=>e===document.body?'body':e.parentElement?selector(e.parentElement)+' > '+e.tagName.toLowerCase()+':nth-of-type('+([...e.parentElement.children].filter(n=>n.tagName===e.tagName).indexOf(e)+1)+')':e.tagName.toLowerCase();
   const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&(!e.checkVisibility||e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}));};
   const elements=[document.body,...document.body.querySelectorAll('*')].filter(e=>!['SCRIPT','STYLE','NOSCRIPT'].includes(e.tagName));
@@ -49,7 +50,7 @@
     text:(e.innerText||e.textContent||'').slice(0,args.maxText),directText:[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').slice(0,args.maxText),
     attributes:Object.fromEntries(['id','class','role','alt','type','aria-label','href'].map(n=>[n,e.getAttribute(n)]).filter(p=>p[1]!==null)),
     src:e.tagName==='IMG'?e.currentSrc:e.tagName.toLowerCase()==='svg'?'inline:'+location.href+'#'+selector(e):null,box:[r.x+scrollX,r.y+scrollY,r.width,r.height],
-    styles:{...Object.fromEntries(args.properties.map(p=>[p,s.getPropertyValue(p)])),position:s.position},backgrounds,
+    cornerBlocker:cornerContext(e),styles:{...Object.fromEntries(args.properties.map(p=>[p,s.getPropertyValue(p)])),position:s.position},backgrounds,
     normalized_colors:Object.fromEntries(['color','background-color','border-color','border-top-color'].map(p=>[p,srgb(s.getPropertyValue(p))]))};});
   const inlineSVG=e=>{
     const copy=e.cloneNode(true),seen=new Set(),defs=document.createElementNS('http://www.w3.org/2000/svg','defs');
@@ -78,7 +79,7 @@
     if(!copy.hasAttribute('viewBox'))copy.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);
     return new XMLSerializer().serializeToString(copy);
   };
-  return {title:document.title,nodes,hidden,excluded,geometry:Object.fromEntries(geometry),media_queries:[...new Set(queries)],font_faces:faces,
+  return {title:document.title,deviceScale:devicePixelRatio,nodes,hidden,excluded,geometry:Object.fromEntries(geometry),media_queries:[...new Set(queries)],font_faces:faces,
     candidates:[...[...document.images].filter(visible).map(e=>({url:e.currentSrc,alt:e.alt,selector:selector(e),kind:/logo|brand/i.test(e.alt+' '+e.className+' '+e.src)?'logo':'image'})),
       ...all.flatMap(e=>[...styles.get(e).backgroundImage.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map(m=>({url:new URL(m[1],document.baseURI).href,selector:selector(e),kind:'image'}))),
       ...[...document.querySelectorAll('svg')].filter(visible).map(e=>{

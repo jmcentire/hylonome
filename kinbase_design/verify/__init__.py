@@ -85,6 +85,8 @@ def excepted(findings, inventory):
         if finding['type'] not in {'violation', 'missing'} or finding.get('exception'):
             continue
         measured = finding.get('measured') if isinstance(finding.get('measured'), dict) else {}
+        if finding['rule'] == 'off-language-shape' and measured.get('status') == 'unverified':
+            continue
         scopes = {finding.get('target'), str(finding.get('page')) + '/' + str(finding.get('target')), measured.get('value')}
         for index, entry in enumerate(exceptions if isinstance(exceptions, list) else []):
             if (isinstance(entry, dict) and isinstance(entry.get('reason'), str) and entry['reason'].strip()
@@ -144,7 +146,7 @@ def verify(library, workspace, reference, pages, out=None, widths=None, inventor
     summary = rendered['summary']
     unhooked = summary['text_elements'] - summary['hooked_text_elements']
     summary['off_language_values'] = len({json.dumps(f['measured'].get('value')) for f in findings
-                                          if f['rule'].startswith('off-language') and isinstance(f.get('measured'), dict)})
+                                          if f['rule'].startswith('off-language') and isinstance(f.get('measured'), dict) and 'value' in f['measured']})
     if unhooked:
         findings.append({'type': 'coverage', 'rule': 'site-hooks', 'file': f'languages/{language_id}/working.json', 'pointer': '/components',
                          'observed': unhooked, 'expected': 'text inside Vocabulary slots', 'source': 'site',

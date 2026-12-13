@@ -1,9 +1,15 @@
 """Public, unauthenticated URL capture. Extraction never returns to these URLs."""
 import re
 import json
+from pathlib import Path
 from urllib.parse import urlsplit
 from ..config import CAPTURE_WIDTHS, CAPTURE_MAX_WIDTHS, CHECK_MAX_WIDTH, ingest_config
 from .runtime import run_job
+
+
+def capture_script():
+    return Path(__file__).with_name('capture.js').read_text().replace(
+        '__CORNER_CONTEXT__', Path(__file__).with_name('corner_context.js').read_text())
 
 
 def public_url(url):

@@ -1,6 +1,7 @@
 """Render a site's own pages and judge them against a language. Bounded worker only."""
 from pathlib import Path
 from ..checks.browser import BrowserUnavailable, axe_contrast, decode_backgrounds, keyboard, observe, prepare
+from ..checks.corners import check_corners
 from ..checks.evaluate import Evaluation, breakpoint_at
 from ..checks.grouping import group_rendered
 from ..config import CHECK_TIMEOUT_MS, CHECK_VIEWPORT_HEIGHT
@@ -89,15 +90,19 @@ def inspect(document, vocabulary, pages, output, widths, javascript=True, previe
                                     parse_scope(node['part'], vocabulary)
                                 except ValueError:
                                     node['part'] = None
-                        snapshots[name] = (page, snapshot)
                         if width == widths[0]:
                             texts = [node for node in snapshot['nodes'] if node['visible'] and node['directText'].strip()]
                             summary['text_elements'] += len(texts)
                             summary['hooked_text_elements'] += sum('.' in node['target'] for node in texts)
                             for found in seen['constructs']:
                                 summary['constructs'][found['construct']] = summary['constructs'].get(found['construct'], 0) + 1
-                        page.screenshot(path=str(Path(output) / f'{name}@{width}.png'), full_page=True, animations='disabled',
+                        screenshot = Path(output) / f'{name}@{width}.png'
+                        page.screenshot(path=str(screenshot), full_page=True, animations='disabled',
                                         timeout=CHECK_TIMEOUT_MS)
+                        corners = check_corners(evaluation, name, width, snapshot, screenshot, site=True)
+                        if corners:
+                            summary.setdefault('corner_observations', []).extend(corners)
+                        snapshots[name] = (page, snapshot)
                     except (Error, TimeoutError) as exc:
                         evaluation.context = None
                         evaluation.add('render', name, width, measured=str(exc)[:1000], threshold=f'{CHECK_TIMEOUT_MS}ms',

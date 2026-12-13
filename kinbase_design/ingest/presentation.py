@@ -4,6 +4,25 @@ from ..checks.math import color,luminance
 from .quantize import px
 
 
+SHAPE_PROPERTIES = {'border-radius', 'corners'}
+
+
+def transfer_surface(target, measured, properties):
+    """Replace the outline as a unit when a different box supplies the paint."""
+    for shape in SHAPE_PROPERTIES:
+        target.pop(shape, None)
+    keys = properties | SHAPE_PROPERTIES
+    target.update({k:v for k,v in measured.items() if k in keys})
+
+
+def fill_treatment(target, measured):
+    """Keep the first witness for each property, including its choice of outline."""
+    for key, value in measured.items():
+        if key in SHAPE_PROPERTIES and SHAPE_PROPERTIES.intersection(target):
+            continue
+        target.setdefault(key, value)
+
+
 def literal_node(node):
     return node.get('preformatted',False) or node['tag'] in {'pre','code','kbd','samp'} or bool(re.search(r'(?:^| > )(?:pre|code|kbd|samp)(?=:| > |$)',node['selector']))
 

@@ -5,6 +5,7 @@ from statistics import median
 import re
 from ..findings import location
 from ..language.tokens import Tokens
+from .presentation import transfer_surface
 from .quantize import px,hex_color
 
 
@@ -187,8 +188,8 @@ def transfer(document,vocabulary,mappings,treatments,properties,token,space_toke
         while ancestor and ancestor['tag'] not in {'body','main','html'}:
             style=ancestor.get('styles',{});bg=hex_color(style.get('background-color'))
             if bg not in {None,'#00000000'} or (px(style.get('border-top-width')) or 0)>0:
-                band={k:v for k,v in properties(view,ancestor,True).items() if k in {'background-color','border-color','border-width','border-style','border-radius','padding','padding-inline','padding-block'}}
-                treatments.setdefault(('hero',width),{}).update(band)
+                transfer_surface(treatments.setdefault(('hero',width),{}), properties(view,ancestor,True),
+                                 {'background-color','border-color','border-width','border-style','padding','padding-inline','padding-block'})
                 break
             ancestor=by.get(ancestor.get('parent'))
         instances={i['selector']:i for i in view['instances']}

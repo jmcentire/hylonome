@@ -1,6 +1,8 @@
 (args) => {
   const properties = args.properties;
   const all = [...document.body.querySelectorAll('*')].filter(e => !['SCRIPT','STYLE'].includes(e.tagName));
+  const cornerContext = __CORNER_CONTEXT__;
+  if (document.body.matches('[data-kd-construct],[data-kd-slot],[data-kd-part]')) all.unshift(document.body);
   const scope = e => {
     const slot = e.dataset.kdSlot, root = e.closest('[data-kd-construct]');
     if (!slot || !root) return null;
@@ -72,13 +74,13 @@
     const fontSize=parseFloat(s.fontSize),fontWeight=parseFloat(s.fontWeight)||400;
     const controlStyles=args.controlSlots.includes(scope(e))?[...e.querySelectorAll('input,select,textarea,button')].map(control=>{
       const style=getComputedStyle(control);
-      return {css:Object.fromEntries(properties.map(p=>[p,style.getPropertyValue(p)])),fontSize:parseFloat(style.fontSize),blockified:blockified(control)};
+      return {index:all.indexOf(control),box:rect(control),path:path(control),cornerBlocker:cornerContext(control),css:Object.fromEntries(properties.map(p=>[p,style.getPropertyValue(p)])),fontSize:parseFloat(style.fontSize),blockified:blockified(control)};
     }):null;
     const imageStyles=(args.mediaSlots||[]).includes(scope(e))?(e.matches('img')?[e]:[...e.querySelectorAll(':scope > img')]).map(image=>{
       const style=getComputedStyle(image);
       return {css:Object.fromEntries(properties.map(p=>[p,style.getPropertyValue(p)])),fontSize:parseFloat(style.fontSize)};
     }):null;
-    return {index,target:target(e),slot:scope(e),heading:/^H[1-6]$/.test(e.tagName)?Number(e.tagName[1]):null,part:e.dataset.kdPart&&root?root.dataset.kdConstruct+'~'+e.dataset.kdPart:null,state:root?.dataset.kdState||'default',tag:e.tagName.toLowerCase(),path:path(e),
+    return {index,construct:e.dataset.kdConstruct,cornerBlocker:e.matches('[data-kd-construct],[data-kd-slot],[data-kd-part]')?cornerContext(e):null,target:target(e),slot:scope(e),heading:/^H[1-6]$/.test(e.tagName)?Number(e.tagName[1]):null,part:e.dataset.kdPart&&root?root.dataset.kdConstruct+'~'+e.dataset.kdPart:null,state:root?.dataset.kdState||'default',tag:e.tagName.toLowerCase(),path:path(e),
       borderWidth:parseFloat(s.borderTopWidth)||0,
       text,directText,visible:visible(e),blockified:blockified(e),box:rect(e),scroll:[e.scrollWidth,e.scrollHeight],
       css:Object.fromEntries(properties.map(p=>[p,s.getPropertyValue(p)])),fontSize,fontWeight,controlStyles,imageStyles,
@@ -124,7 +126,7 @@
     for(const e of all){const s=getComputedStyle(e);if(['row-reverse','column-reverse'].includes(s.flexDirection)||parseInt(s.order)!==0)preservation.push({target:target(e),kind:'content-reading-order',text:'Visual ordering differs from DOM ordering'});}
   }
   const composition=(__COMPOSITION__)(all,{target,rect,visible,interactive,background,rules:args.compositionRules||[],measureMinimumEm:args.measureMinimumEm||0});
-  return {nodes,preservation,composition,contentPage:document.body.hasAttribute('data-kd-content'),rootSize:parseFloat(getComputedStyle(document.documentElement).fontSize),
+  return {deviceScale:devicePixelRatio,nodes,preservation,composition,contentPage:document.body.hasAttribute('data-kd-content'),rootSize:parseFloat(getComputedStyle(document.documentElement).fontSize),
     fonts:[...document.fonts].map(f=>({family:f.family,weight:f.weight,style:f.style,status:f.status})),
     pageWidth:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),
     text:document.body.innerText,
