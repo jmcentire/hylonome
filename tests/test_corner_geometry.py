@@ -206,3 +206,36 @@ def test_non_contract_decoration_keeps_legacy_acceptance(library, language, tmp_
     assert report['accepted']
     assert any(f['rule']=='off-language-shape' and f['type']=='coverage'
                and f['measured']['status']=='unverified' for f in report['findings'])
+
+
+@pytest.mark.browser
+def test_beveled_native_control_preserves_visible_keyboard_focus():
+    from io import BytesIO
+    from PIL import ImageChops
+    from playwright.sync_api import sync_playwright
+    from kinbase_design.checks.corner_pixels import measure_corner
+    from kinbase_design.render.styles import treatments
+
+    facts = {TL: {'shape':'bevel', 'size':'10px'}, BR: {'shape':'bevel', 'size':'10px'}}
+    _, control_css, _ = treatments({'corners':{'value':facts}}, control=True)
+    base = (Path(__file__).resolve().parents[1]/'kinbase_design/render/base.css').read_text()
+    with sync_playwright() as playwright, playwright.chromium.launch() as browser:
+        page = browser.new_page(viewport={'width':240, 'height':120})
+        for style, bevel in ((control_css, True), ('', False)):
+            page.set_content('<style>'+base+
+                'body{background:white;--kd-focus-color:#ffac33}'
+                'button{margin:24px;border:0;width:120px;height:60px;background:#123456;color:white}'
+                '</style><button style="'+style+'">Book now</button>')
+            box = page.get_by_role('button').bounding_box()
+            before = Image.open(BytesIO(page.screenshot())).convert('RGB')
+            page.keyboard.press('Tab')
+            assert page.get_by_role('button').evaluate('b => b.matches(":focus-visible")')
+            after = Image.open(BytesIO(page.screenshot())).convert('RGB')
+            assert ImageChops.difference(before, after).getbbox() is not None
+            if bevel:
+                x,y,w,h = (box[k] for k in ('x','y','width','height'))
+                # The ring is inside the shape; it must not fill the cut tip.
+                for sample in ((x+1,y+1),(x+w-2,y+h-2)):
+                    assert before.getpixel(sample) == after.getpixel(sample) == (255,255,255)
+                for corner in (TL,BR):
+                    assert measure_corner(before,(x,y,w,h),corner,'bevel',10,1)['status']=='verified'

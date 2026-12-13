@@ -25,9 +25,12 @@ def declaration(properties):
         polygon = (f'{tl} 0, calc(100% - {tr}) 0, 100% {tr}, 100% calc(100% - {br}), '
                    f'calc(100% - {br}) 100%, {bl} 100%, 0 calc(100% - {bl}), 0 {tl}')
         clip = f'polygon({polygon})' if any(f['shape'] == 'bevel' for f in facts.values()) else 'none'
-        result += f';border-radius:0;clip-path:{clip}'
+        # A clipping polygon also clips an outer focus ring. Paint the
+        # existing safety outline inside this element, without changing its shape.
+        offset = '-4px' if clip != 'none' else '3px'
+        result += f';border-radius:0;clip-path:{clip};outline-offset:{offset}'
     elif properties.get('border-radius', {}).get('replaces_corners'):
-        result += ';clip-path:none'
+        result += ';clip-path:none;outline-offset:3px'
     if 'outline-color' in properties:
         # The safety outline uses this resolved color on focused descendants too.
         result += ';--kd-focus-color:' + str(properties['outline-color']['value'])
