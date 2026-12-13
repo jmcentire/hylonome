@@ -8,6 +8,8 @@ element => {
   }
   if (element.getClientRects().length !== 1) return 'fragmented or absent border box';
   for (let e = element; e; e = e.parentElement) {
+    if (e.getAnimations().some(a => a.pending || a.playState === "running"))
+      return 'animation can change the corner between measurement and capture';
     const s = getComputedStyle(e);
     if (masked(s) || (e !== element && s.clipPath && s.clipPath !== 'none'))
       return 'masked or ancestor-clipped corner';

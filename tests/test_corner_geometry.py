@@ -178,3 +178,31 @@ def test_capture_and_offline_draft(library, fixture_site):
         if fact['shape'] == 'bevel':
             assert dereference(document['style'],props['corners'][corner]['size']) == '10px'
     assert any('unverified' in n['message'] for n in summary['findings'])
+
+
+@pytest.mark.browser
+def test_corner_evidence_does_not_mix_animation_frames(library, language, tmp_path):
+    declare(library, language)
+    head = ('<!doctype html><title>Moving card</title><style>'
+            'body{background:white}article{margin:32px;width:120px;height:80px;background:#123456}'
+            'article{animation:motion 60s linear both}@keyframes motion{'
+            'from{clip-path:polygon(0 0,100% 0,100% 100%,100% 100%,0 100%,0 0)}'
+            f'to{{clip-path:{POLYGON}}}}}</style>')
+    html = tmp_path/'moving.html'
+    html.write_text(head+article())
+    report = library.json('verify','tidal','--page',html,'--widths','375',code=1)
+    assert not report['accepted']
+    corners = report['summary']['corner_observations']
+    assert {o['corner'] for o in corners} == set(FACTS)
+    assert all(o['status']=='unverified' and 'animation' in o['reason'] for o in corners)
+
+
+@pytest.mark.browser
+def test_non_contract_decoration_keeps_legacy_acceptance(library, language, tmp_path):
+    html = tmp_path/'legacy.html'
+    html.write_text('<!doctype html><title>Legacy</title>'
+                    '<div aria-hidden="true" style="width:32px;height:32px;clip-path:circle(40%)"></div>')
+    report = library.json('verify','tidal','--page',html,'--widths','375','--no-javascript',code=0)
+    assert report['accepted']
+    assert any(f['rule']=='off-language-shape' and f['type']=='coverage'
+               and f['measured']['status']=='unverified' for f in report['findings'])

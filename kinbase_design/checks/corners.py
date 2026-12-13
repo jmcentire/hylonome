@@ -61,7 +61,7 @@ def check_corners(evaluation, page, width, snapshot, screenshot, *, site=False):
         # A clip or mask has no numeric radius for closed-set membership to judge.
         for node in snapshot['nodes']:
             if node['visible'] and not node.get('cornerTreatment') and has_outline(node['css']):
-                evaluation.add('off-language-shape', page, width, node['target'], type='missing',
+                evaluation.add('off-language-shape', page, width, node['target'], type='coverage',
                                measured={'status':'unverified', 'element':node['path']},
                                expected='a declared corner treatment for this outline',
                                message='Rendered outline has no declared corner facts', context={'element':node['path']})

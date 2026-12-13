@@ -773,9 +773,10 @@ border-box polygons made of square tips and 45-degree cuts. The report's
 `summary.corner_observations` records the declaration pointer, screenshot, crop,
 reference paints and pixel probes. A represents the box interior and B its exterior.
 Wrong geometry produces an `off-language-shape` violation. Low contrast, ambiguous
-pixels, insufficient room for the probes, masks and unsupported outlines produce a
-blocking `unverified` observation. These probes require two locally consistent
-paints at the edges of each checked corner.
+pixels, insufficient room for the probes, active animations, masks and unsupported
+outlines produce a blocking `unverified` observation for declared corners. Undeclared
+outlines are reported as unverified coverage, not scored against a nonexistent contract.
+The probes require two locally consistent paints at the edges of each checked corner.
 
 Capture keeps the four native radii, corner shapes, clip and mask evidence in its
 private style samples. Offline drafting imports a candidate cut treatment when the
