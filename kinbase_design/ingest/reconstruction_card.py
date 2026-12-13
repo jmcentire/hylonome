@@ -44,7 +44,7 @@ def treatment(item,view,surface,token,origin,properties):
     zero=token('dimension','0px',origin(view,surface,'single content inset'),spacing=True)
     def group(node):
         result={'padding':zero,'padding-inline':zero,'padding-block':zero,'background-color':token('color','#00000000'),'border-style':'none','border-width':token('dimension','0px'),'box-shadow':'none'}
-        if node:result.update({k:v for k,v in properties(view,node).items() if k in set(result)|{'border-color','border-radius','gap','row-gap','column-gap'}})
+        if node:result.update({k:v for k,v in properties(view,node).items() if k in set(result)|{'border-color','border-radius','corners','gap','row-gap','column-gap'}})
         return result
     dl=next((n for n in owned if n['tag']=='dl'),None)
     fields=[n for n in owned if dl and within(n,dl['selector']) and n['tag'] in {'dt','dd'}][:2]

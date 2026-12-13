@@ -212,6 +212,12 @@ def uses(document):
             for key, child in value.items():
                 if key in TOKEN_PROPERTIES and isinstance(child, str) and ALIAS.fullmatch(child):
                     yield {'pointer': path + pointer(key), 'property': key, 'reference': ALIAS.fullmatch(child)[1], **context}
+                elif key == 'corners' and isinstance(child, dict):
+                    for corner, fact in child.items():
+                        size = fact.get('size') if isinstance(fact, dict) else None
+                        if isinstance(size, str) and (alias := ALIAS.fullmatch(size)):
+                            yield {'pointer': path + pointer(key, corner, 'size'), 'property': key,
+                                   'reference': alias[1], **context}
                 elif isinstance(child, (dict, list)):
                     yield from walk(child, path + pointer(key), context)
         elif isinstance(value, list):

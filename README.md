@@ -746,6 +746,42 @@ where the scope is the finding's target or its observed value. Covered findings 
 report. Reports and `<page>@<width>.png` screenshots go to `--out`, or to the private workspace
 under `verify/`. Margins, widths, line height and letter spacing are not judged.
 
+### Per-corner geometry
+
+A treatment can declare the physical corners that matter. This example belongs in
+`components.card.properties`, with `chamfer.base` defined as a 10px dimension token.
+
+```json
+{
+  "corners": {
+    "top-left":     {"shape": "bevel", "size": "{chamfer.base}", "tolerance_px": 1},
+    "top-right":    {"shape": "square"},
+    "bottom-right": {"shape": "bevel", "size": "{chamfer.base}"},
+    "bottom-left":  {"shape": "square"}
+  }
+}
+```
+
+A bevel removes an equal distance along each adjacent edge. `tolerance_px` defaults to
+1 CSS pixel and accepts values from 0 through 2. The renderer draws a border-box
+polygon and leaves omitted tips square. Verification checks only the named corners.
+A state or breakpoint can replace the whole treatment. Use one of `corners` and
+the existing scalar `border-radius` in any one property map.
+
+On a hooked box, `verify` measures the saved screenshot for both native bevels and
+border-box polygons made of square tips and 45-degree cuts. The report's
+`summary.corner_observations` records the declaration pointer, screenshot, crop,
+reference paints and pixel probes. A represents the box interior and B its exterior.
+Wrong geometry produces an `off-language-shape` violation. Low contrast, ambiguous
+pixels, insufficient room for the probes, masks and unsupported outlines produce a
+blocking `unverified` observation. These probes require two locally consistent
+paints at the edges of each checked corner.
+
+Capture keeps the four native radii, corner shapes, clip and mask evidence in its
+private style samples. Offline drafting imports a candidate cut treatment when the
+pixel witnesses confirm it. Incomplete or unsupported corner evidence stays available
+for review in the capture and draft findings.
+
 ### Hand-off to Factory
 
 `apply` now also writes what each Factory role needs. With `--branch`, these are committed beside

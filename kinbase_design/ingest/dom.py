@@ -71,6 +71,8 @@ def content_nodes(view,html=None):
             witness=matching or parent
             if witness:
                 node.update(styles=deepcopy(witness.get('styles',{})),normalized_colors=deepcopy(witness.get('normalized_colors',{})),backgrounds=deepcopy(witness.get('backgrounds',[])),style_inferred_from=witness.get('style_inferred_from',witness['selector']))
+                if matching and witness.get('corner_evidence'):
+                    node['corner_evidence'] = {'status':'unverified', 'reason':'no screenshot witnesses on inferred box'}
                 if matching is None:
                     inherited={'color','font-family','font-size','font-weight','font-style','line-height','letter-spacing','text-align'}
                     node['styles']={k:v for k,v in node['styles'].items() if k in inherited}

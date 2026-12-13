@@ -3,6 +3,7 @@ from collections import Counter
 import math
 import re
 from fractions import Fraction
+from ..artifacts.corner_styles import construction
 from ..checks.math import color
 from ..config import (INGEST_COLOR_DELTA_E, INGEST_TYPE_TOLERANCE_PX,
                       INGEST_SPACE_TOLERANCE_PX, INGEST_SPACE_CANDIDATE_LIMIT, INGEST_DEFAULT_SPACE, INGEST_FULL_RADIUS_PX, IngestConfig)
@@ -128,7 +129,8 @@ def measurements(views,extra_colors=(),settings=None):
     styles=[{**n.get('styles',{}),**n.get('normalized_colors',{})} for n in nodes]
     sizes=scale([px(s.get('font-size')) for s in styles],settings.type_size_px)
     spaces=[n for s in styles for p in ('padding-top','padding-right','padding-bottom','padding-left','margin-top','margin-bottom','row-gap','column-gap') if (n:=px(s.get(p))) is not None and n>=0]
-    radii=[(px(n.get('styles',{}).get('border-top-left-radius')),n.get('box',())) for n in nodes]
+    radii = [(value, n.get('box', ())) for n in nodes
+             for kind, value in [construction(n.get('styles', {}), n.get('box'))] if kind == 'uniform-radius' and not n.get('corner_evidence')]
     return {'palette':palette([s.get(p) for s in styles for p in ('color','background-color','border-top-color')]+list(extra_colors),settings.color_delta_e),
             'type_scale':sizes,'type_scale_ratios':[round(b/a,4) for a,b in zip(sizes,sizes[1:]) if a],
             'font_families':list(dict.fromkeys(s['font-family'] for s in styles if s.get('font-family'))),

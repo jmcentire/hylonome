@@ -4,6 +4,7 @@ from pathlib import Path
 from ..language.resolver import Resolver, parse_scope, property_pointer
 from ..findings import location
 from ..language.tokens import ALIAS
+from ..language.corners import CORNERS
 from ..language.properties import property_value, CONTROL_BOX_PROPERTIES, CONTROL_TEXT_PROPERTIES, IMAGE_PROPERTIES, LAYOUT_PROPERTIES
 from ..language.versions import digest
 from ..vocabulary import slot_map
@@ -17,7 +18,16 @@ PSEUDOS = {'hover': ':hover', 'focus-visible': ':focus-visible', 'active': ':act
 
 
 def declaration(properties):
-    result = ';'.join(f'{key}:{value["value"]}' for key, value in sorted(properties.items()) if key != 'surface')
+    result = ';'.join(f'{key}:{value["value"]}' for key, value in sorted(properties.items()) if key not in {'surface', 'corners'})
+    if 'corners' in properties:
+        facts = properties['corners']['value']
+        tl, tr, br, bl = [facts.get(c, {}).get('size', '0px') for c in CORNERS]
+        polygon = (f'{tl} 0, calc(100% - {tr}) 0, 100% {tr}, 100% calc(100% - {br}), '
+                   f'calc(100% - {br}) 100%, {bl} 100%, 0 calc(100% - {bl}), 0 {tl}')
+        clip = f'polygon({polygon})' if any(f['shape'] == 'bevel' for f in facts.values()) else 'none'
+        result += f';border-radius:0;clip-path:{clip}'
+    elif properties.get('border-radius', {}).get('replaces_corners'):
+        result += ';clip-path:none'
     if 'outline-color' in properties:
         # The safety outline uses this resolved color on focused descendants too.
         result += ';--kd-focus-color:' + str(properties['outline-color']['value'])
@@ -62,6 +72,10 @@ def stylesheet(document, vocabulary, variables=None):
         if variables is not None:
             for name, detail in properties.items():
                 _, raw = location(document, property_pointer(document, vocabulary, name, detail))
+                if name == 'corners':
+                    for corner, fact in raw.items():
+                        if 'size' in fact:
+                            detail['value'][corner]['size'] = 'var(' + variables[ALIAS.fullmatch(fact['size'])[1]] + ')'
                 alias = ALIAS.fullmatch(raw) if isinstance(raw, str) else None
                 if alias and name not in LAYOUT_PROPERTIES:detail['value'] = 'var(' + variables[alias[1]] + ')'
         return properties

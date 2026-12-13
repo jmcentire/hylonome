@@ -8,6 +8,7 @@ from ..findings import Finding, pointer, report, location
 from ..storage import ID, load_language
 from .tokens import Tokens, ALIAS, is_number, GradientError
 from .properties import TOKEN_PROPERTIES, SPACE_PROPERTIES, KEYWORDS, OPTIONAL_KEYWORDS, LAYOUT_PROPERTIES, layout_value, fluid_width, LayoutValueError
+from .corners import CornerError, resolve_corners
 from .resolver import Resolver, parse_scope, property_pointer
 from .variants import Template
 from .behaviors import validate_behaviors
@@ -43,7 +44,14 @@ class Validator:
             return
         for key, value in props.items():
             p = path + pointer(key)
-            if key in KEYWORDS:
+            if key == 'corners':
+                if 'border-radius' in props:
+                    self.issue('schema', p, value, 'one corner treatment per box')
+                try:
+                    resolve_corners(self.tokens, value)
+                except CornerError as exc:
+                    self.issue('R2', p + pointer(*exc.parts), value, str(exc))
+            elif key in KEYWORDS:
                 if not isinstance(value, str) or value not in KEYWORDS[key]:
                     self.issue('R2', p, value, 'a valid CSS keyword for ' + key)
                 elif key=='display' and value=='none' and self.content_bearing(path):

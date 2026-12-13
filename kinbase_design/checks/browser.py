@@ -5,6 +5,8 @@ import time
 from ..config import (CHECK_TIMEOUT_MS, CHECK_VIEWPORT_HEIGHT, CHECK_PIXEL_TOLERANCE,
                       CHECK_TARGET_SIZE, CHECK_MAX_TAB_STEPS)
 from ..language.properties import TOKEN_PROPERTIES, KEYWORDS, LAYOUT_PROPERTIES
+from ..artifacts.corner_styles import CORNER_STYLES
+from .corners import check_corners
 from .evaluate import Evaluation
 from .math import color, contrast, effective_background
 from .grouping import group_rendered, observation_context
@@ -50,6 +52,7 @@ def decode_backgrounds(page):
 
 def observe(page, vocabulary=None):
     source = Path(__file__).with_name('observe.js').read_text().replace(
+        '__CORNER_CONTEXT__', (Path(__file__).parents[1]/'artifacts/corner_context.js').read_text()).replace(
         '__NATIVE_CONTROL__', Path(__file__).with_name('native-control.js').read_text()).replace(
         '__COMPOSITION__', Path(__file__).with_name('composition.js').read_text()).replace(
         '__READABILITY__', Path(__file__).with_name('readability.js').read_text()).replace(
@@ -57,7 +60,7 @@ def observe(page, vocabulary=None):
     snapshot = page.evaluate(source,{
         'compositionRules':(vocabulary or {}).get('composition_rules',[]),
         'measureMinimumEm':(vocabulary or {}).get('measure_minimum_em',0),
-        'properties':sorted((TOKEN_PROPERTIES.keys() | KEYWORDS.keys() | LAYOUT_PROPERTIES)-{'surface'}),
+        'properties':sorted((TOKEN_PROPERTIES.keys() | KEYWORDS.keys() | LAYOUT_PROPERTIES | CORNER_STYLES)-{'surface'}),
         'controlSlots':[construct+'.'+slot['id'] for construct,contract in (vocabulary or {}).get('constructs',{}).items()
                         for slot in contract['slots'] if slot['kind']=='control'],
         'mediaSlots':[construct+'.'+slot['id'] for construct,contract in (vocabulary or {}).get('constructs',{}).items()
@@ -187,7 +190,9 @@ def inspect(document, vocabulary, preview, output, widths):
                             snapshot=observe(page,vocabulary)
                             if not js:
                                 snapshots[filename]=snapshot
-                                page.screenshot(path=str(Path(output)/(filename.removesuffix('.html')+f'@{width}.png')),full_page=True,animations='disabled',timeout=CHECK_TIMEOUT_MS)
+                                screenshot = Path(output)/(filename.removesuffix('.html')+f'@{width}.png')
+                                page.screenshot(path=str(screenshot),full_page=True,animations='disabled',timeout=CHECK_TIMEOUT_MS)
+                                check_corners(evaluation, filename, width, snapshot, screenshot)
                                 linked={l['href'].split('#')[0].split('?')[0] for l in snapshot['links'] if l['visible']}
                                 if not snapshot['text'].strip() or not snapshot.get('contentPage') and not set(pages)<=linked:
                                     evaluation.add('no-js',filename,width,measured={'text':bool(snapshot['text'].strip()),'links':sorted(linked)},threshold=pages,expected='page renders and links to every preview page without JavaScript')

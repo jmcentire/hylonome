@@ -100,8 +100,13 @@ class Resolver:
             for key, raw in props.items():
                 if key == 'surface':
                     continue
-                value = self.value(key, raw)
-                values[key] = {'value': value, 'source': source}
+                if key == 'corners':
+                    values.pop('border-radius', None)
+                detail = {'value': self.value(key, raw), 'source': source}
+                if key == 'border-radius' and ('corners' in values or values.get(key, {}).get('replaces_corners')):
+                    values.pop('corners', None)
+                    detail['replaces_corners'] = True
+                values[key] = detail
 
         if target.slot:
             defaults = slot_map(contract)[target.slot]

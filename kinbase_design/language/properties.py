@@ -9,7 +9,7 @@ TOKEN_PROPERTIES = {
 }
 SPACE_PROPERTIES = {'padding', 'padding-block', 'padding-inline', 'margin-block', 'gap'}
 CONTROL_BOX_PROPERTIES = {'outline-color', 'background-color', 'border-color', 'border-width', 'border-style',
-                          'border-radius', 'padding', 'padding-block', 'padding-inline', 'width', 'max-width'}
+                          'border-radius', 'corners', 'padding', 'padding-block', 'padding-inline', 'width', 'max-width'}
 CONTROL_TEXT_PROPERTIES = {'color', 'font-family', 'font-size', 'font-weight', 'font-style',
                            'line-height', 'letter-spacing', 'text-align', 'text-transform',
                            'text-decoration-line', 'text-overflow'}
@@ -34,6 +34,9 @@ for choices in KEYWORDS.values():
 
 def property_value(document, tokens, name, value):
     """Single value-computation path for root, slot, role, override and part CSS."""
+    if name == 'corners':
+        from .corners import resolve_corners
+        return resolve_corners(tokens, value)
     if name in {'width','max-width'} and document.get('vocabulary')!='v1' and isinstance(value,str) and value.startswith('calc('):
         return fluid_width(tokens,value)
     if name in KEYWORDS:

@@ -171,7 +171,7 @@ def observations(node, closed, declared=()):
         for part in re.findall(r'rgba?\([^)]*\)|#[0-9a-fA-F]{6,8}', css.get('border-color') or ''):
             if result := closed.color(part):
                 yield 'border-color', result
-    if 'border-radius' not in declared:
+    if 'border-radius' not in declared and 'corners' not in declared and not node.get('cornerTreatment'):
         for part in components(css.get('border-radius')):
             if result := closed.number('border-radius', part):
                 yield 'border-radius', result
